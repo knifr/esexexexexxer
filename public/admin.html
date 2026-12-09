@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Модерация картинок</title>
+<style>body{font:15px system-ui;background:#16181d;color:#fff;max-width:540px;margin:0 auto;padding:12px}canvas{image-rendering:pixelated;background:#fff}#map{width:100%;touch-action:manipulation}
+input,button{font:inherit;padding:10px 14px;border-radius:10px;border:0;margin:4px 4px 4px 0}button{background:#2f80ed;color:#fff;cursor:pointer}.it{background:#23262e;border-radius:12px;padding:10px;margin:8px 0}.on{outline:2px solid #2f80ed}.it canvas{width:96px;margin-right:8px;vertical-align:top}</style></head><body>
+<h3>Модерация картинок</h3><input id="tk" type="password" placeholder="ADMIN_TOKEN"><button id="in">Войти</button>
+<p id="msg"></p><canvas id="map" width="256" height="256" hidden></canvas><div id="list"></div>
+<script>
+const $=i=>document.getElementById(i),map=$('map'),g=map.getContext('2d');let d,cur=null,pos=null;
+async function call(o){const r=await fetch('/admin/api',{method:'POST',body:JSON.stringify({token:$('tk').value,...o})});if(!r.ok){$('msg').textContent='Неверный токен';return}d=await r.json();$('msg').textContent=d.msg||(d.items.length?'Выбери картинку и нажми на карту':'Заявок нет');render()}
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function pic(w,h,idx){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');idx.forEach((v,i)=>{if(v){x.fillStyle='rgb('+d.pal[v-1]+')';x.fillRect(i%w,i/w|0,1,1)}});return c}
+function draw(){g.clearRect(0,0,256,256);g.drawImage(pic(256,256,bytes(d.cells)),0,0);if(cur&&pos){g.drawImage(pic(cur.cols,cur.rows,bytes(cur.tpl)),...pos);g.strokeStyle='#f00';g.strokeRect(pos[0]-.5,pos[1]-.5,cur.cols+1,cur.rows+1)}}
+function render(){map.hidden=false;cur=d.items.find(i=>cur&&i.clan===cur.clan)||null;const L=$('list');L.textContent='';
+for(const it of d.items){const e=document.createElement('div');e.className='it'+(it===cur?' on':'');
+const src=document.createElement('canvas');src.width=it.w;src.height=it.h;const x=src.getContext('2d'),im=x.createImageData(it.w,it.h),rgb=bytes(it.rgb);for(let i=0;i<it.w*it.h;i++)im.data.set([rgb[i*3],rgb[i*3+1],rgb[i*3+2],255],i*4);x.putImageData(im,0,0);
+e.append(src,it.name+', загрузил '+it.by);e.append(document.createElement('br'));
+const b=(t,f)=>{const n=document.createElement('button');n.textContent=t;n.onclick=ev=>{ev.stopPropagation();f()};e.append(n)};
+b('Разместить',()=>{if(cur!==it||!pos){$('msg').textContent='Сначала выбери картинку и нажми на карту';return}call({act:'place',clan:it.clan,id:it.id,x:pos[0],y:pos[1]})});b('Отклонить',()=>call({act:'reject',clan:it.clan,id:it.id}));
+e.onclick=()=>{cur=it;pos=null;render()};L.append(e)}
+for(const c of d.live){const e=document.createElement('div');e.className='it';const n=document.createElement('button');n.textContent='Убрать с карты: '+c.name;n.onclick=()=>call({act:'remove',clan:c.clan});e.append(n);L.append(e)}draw()}
+map.onclick=e=>{if(!cur)return;const r=map.getBoundingClientRect(),f=(v,s)=>Math.max(0,Math.min(256-s,Math.floor(v*256/r.width-s/2)));pos=[f(e.clientX-r.left,cur.cols),f(e.clientY-r.top,cur.rows)];draw()};
+$('in').onclick=()=>call({act:'list'});setInterval(()=>{if(d)call({act:'list'})},20000);
+</script></body></html>
